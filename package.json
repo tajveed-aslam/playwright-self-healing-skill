@@ -1,0 +1,11 @@
+{
+  "name": "playwright-self-healing-skill-dev",
+  "private": true,
+  "description": "Dev-only: tests and tooling for the playwright-self-healing agent skill. The skill itself has no npm dependencies.",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.0"
+  }
+}

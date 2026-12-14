@@ -1,0 +1,11 @@
+{
+  "name": "example-shop-tests",
+  "private": true,
+  "description": "Fictional demo project for the playwright-self-healing skill. Copy it out of the skill folder, then: npm install && npx playwright install chromium",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.0"
+  }
+}

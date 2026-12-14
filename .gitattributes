@@ -1,0 +1,8 @@
+# Keep LF everywhere (the skill's scripts and SKILL.md frontmatter run on any OS)
+* text=auto eol=lf
+
+# Binary files: never convert line endings
+*.zip  binary
+*.mp4  binary
+*.png  binary
+*.jpg  binary

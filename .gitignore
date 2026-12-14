@@ -1,0 +1,17 @@
+# Agent handoff notes stay local (public, sellable repo)
+PROGRESS.md
+
+# Secrets never belong here
+.env
+.env.*
+!.env.example
+
+# Dependencies and test output
+node_modules/
+tests/.tmp/
+test-results/
+playwright-report/
+.selfheal/
+
+# Demo review stills (tools/demo/render.js --stills)
+tools/demo/stills/

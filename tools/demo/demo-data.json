@@ -1,0 +1,142 @@
+{
+  "run1": {
+    "cmd": "node skills/playwright-self-healing/scripts/selfheal.mjs run tests",
+    "exit": 10,
+    "output": [
+      "Ran tests with Playwright 1.64.0: 2 failed, 1 passed",
+      "",
+      "✗ tests/cart.spec.ts > cart total adds up the items   (tests/cart.spec.ts:17)",
+      "  Gate 1: assertion_mismatch — NOT eligible. The locator resolved and returned a real value that differs from expected — likely a product change, not a selector problem.",
+      "  Error:",
+      "    Error: expect(locator).toHaveText(expected) failed",
+      "    ",
+      "    Locator:  getByTestId('cart-total')",
+      "    Expected: \"Total: $20.00\"",
+      "    Received: \"Total: $18.00\"",
+      "    Timeout:  2000ms",
+      "    ",
+      "    Call log:",
+      "      - Expect \"toHaveText\" getByTestId('cart-total') with timeout 2000ms",
+      "      - waiting for getByTestId('cart-total')",
+      "        19 × locator resolved to <p data-testid=\"cart-total\">Total: $18.00</p>",
+      "           - unexpected value \"Total: $18.00\"",
+      "    ",
+      "  Status: flagged_for_human · attempt 0/3",
+      "  Next: Do NOT edit this test. Report it to the user as a likely product change or non-selector failure.",
+      "",
+      "✗ tests/login.spec.ts > user can sign in   (tests/login.spec.ts:30)",
+      "  Gate 1: locator_timeout — eligible. Action or structural assertion timed out waiting for the locator — consistent with a stale selector.",
+      "  Error:",
+      "    TimeoutError: locator.click: Timeout 3000ms exceeded.",
+      "    Call log:",
+      "      - waiting for locator('#login-button')",
+      "    ",
+      "  Page snapshot at failure (error-context):",
+      "    - generic [ref=e1]:",
+      "      - heading \"Example Shop\" [level=1] [ref=e2]",
+      "      - generic [ref=e3]:",
+      "        - generic [ref=e4]:",
+      "          - text: Email",
+      "          - textbox \"Email\" [ref=e5]: demo.user@example.com",
+      "        - generic [ref=e6]:",
+      "          - text: Password",
+      "          - textbox \"Password\" [active] [ref=e7]: not-a-real-password",
+      "        - button \"Sign in\" [ref=e8]",
+      "  Status: eligible · attempt 0/3",
+      "  Next: Read the test (and any page object it uses), compare the locator with the page snapshot, write ONE edit to .selfheal/edit.json and run `apply`.",
+      "",
+      "Exit 10: at least one failure can be healed."
+    ]
+  },
+  "specExcerpt": {
+    "startLine": 25,
+    "lines": [
+      "",
+      "test('user can sign in', async ({ page }) => {",
+      "  await page.setContent(SIGN_IN_PAGE);",
+      "  await page.getByLabel('Email').fill('demo.user@example.com');",
+      "  await page.getByLabel('Password').fill('not-a-real-password');",
+      "  await page.locator('#login-button').click();",
+      "  await expect(page.locator('#welcome')).toBeVisible();"
+    ]
+  },
+  "badEdit": "{\n  \"test\": \"tests/login.spec.ts > user can sign in\",\n  \"file\": \"tests/login.spec.ts\",\n  \"oldString\": \"  await expect(page.locator('#welcome')).toBeVisible();\",\n  \"newString\": \"  await expect(page.locator('#welcome')).toBeAttached();\"\n}",
+  "applyBad": {
+    "cmd": "node skills/playwright-self-healing/scripts/selfheal.mjs apply",
+    "exit": 1,
+    "output": [
+      "REJECTED: Gate 2: Line 1 touches an expect(...) assertion — not eligible for auto-fix."
+    ]
+  },
+  "goodEdit": "{\n  \"test\": \"tests/login.spec.ts > user can sign in\",\n  \"file\": \"tests/login.spec.ts\",\n  \"oldString\": \"  await page.locator('#login-button').click();\",\n  \"newString\": \"  await page.getByRole('button', { name: 'Sign in' }).click();\"\n}",
+  "applyGood": {
+    "cmd": "node skills/playwright-self-healing/scripts/selfheal.mjs apply",
+    "exit": 0,
+    "output": [
+      "Gate 2: passed (single locator change). Applied to tests/login.spec.ts:30",
+      "  - await page.locator('#login-button').click();",
+      "  + await page.getByRole('button', { name: 'Sign in' }).click();",
+      "Next: Run `run tests/login.spec.ts` to verify (attempt 1/3)."
+    ]
+  },
+  "run2": {
+    "cmd": "node skills/playwright-self-healing/scripts/selfheal.mjs run tests/login.spec.ts",
+    "exit": 0,
+    "output": [
+      "Ran tests/login.spec.ts with Playwright 1.64.0: 0 failed, 2 passed (1 healed)",
+      "",
+      "✓ tests/login.spec.ts > user can sign in",
+      "  Healed: the fix is verified by this passing run.",
+      "",
+      "Exit 0: all tests passed."
+    ]
+  },
+  "report": {
+    "cmd": "node skills/playwright-self-healing/scripts/selfheal.mjs report",
+    "exit": 0,
+    "output": [
+      "# Self-healing report",
+      "",
+      "_Generated 2026-12-14T15:07:01.272Z_",
+      "",
+      "1 healed · 1 need a human · 0 gave up",
+      "",
+      "| Test | Outcome | Failure type | Attempts |",
+      "|---|---|---|---|",
+      "| tests/cart.spec.ts > cart total adds up the items | 🧑 Needs a human | `assertion_mismatch` | — |",
+      "| tests/login.spec.ts > user can sign in | ✅ Healed | `locator_timeout` | 1/3 |",
+      "",
+      "## 🧑 Needs a human: tests/cart.spec.ts > cart total adds up the items",
+      "",
+      "**Failure type:** `assertion_mismatch`. The locator resolved and returned a real value that differs from expected — likely a product change, not a selector problem.",
+      "",
+      "Error:",
+      "",
+      "```",
+      "Error: expect(locator).toHaveText(expected) failed",
+      "",
+      "Locator:  getByTestId('cart-total')",
+      "Expected: \"Total: $20.00\"",
+      "Received: \"Total: $18.00\"",
+      "Timeout:  2000ms",
+      "",
+      "Call log:",
+      "  - Expect \"toHaveText\" getByTestId('cart-total') with timeout 2000ms",
+      "  - waiting for getByTestId('cart-total')",
+      "```",
+      "",
+      "## ✅ Healed: tests/login.spec.ts > user can sign in",
+      "",
+      "**Failure type:** `locator_timeout`.",
+      "",
+      "**Fix** in `tests/login.spec.ts:30`, verified by a passing re-run (attempt 1 of 3):",
+      "",
+      "```diff",
+      "- await page.locator('#login-button').click();",
+      "+ await page.getByRole('button', { name: 'Sign in' }).click();",
+      "```",
+      "",
+      "(written to .selfheal/report.md)"
+    ]
+  }
+}
