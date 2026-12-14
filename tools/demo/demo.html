@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Self-Healing Test Agent demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=block" rel="stylesheet">
+<style>
+  /* Replayed frame by frame by render.js: every visual state comes from render(t), never from CSS animation. */
+  :root { --bg:#060a13; --panel:#0c1322; --panel-2:#101a2e; --line:#1b2741; --text:#e7eef8; --muted:#8796b0; --dim:#5b6884;
+    --accent:#22d3ee; --accent-soft:rgba(34,211,238,.12); --green:#34d399; --amber:#fbbf24; --red:#f87171; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: radial-gradient(1200px 700px at 78% -10%, rgba(34,211,238,.10), transparent 60%),
+                radial-gradient(900px 600px at -10% 110%, rgba(52,211,153,.06), transparent 60%), var(--bg); }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+  .display { font-family: "Space Grotesk", Inter, sans-serif; letter-spacing: -.02em; }
+  .eyebrow { font-family: "JetBrains Mono", monospace; font-size: 18px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+
+  #topbar { position: absolute; left: 64px; right: 64px; top: 34px; height: 44px; display: flex; align-items: center; justify-content: space-between; z-index: 5; }
+  #brand { display: flex; align-items: center; gap: 14px; font-size: 20px; }
+  #brand b { font-family: "JetBrains Mono", monospace; font-weight: 600; }
+  #brand span { color: var(--muted); }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft); border: 1px solid rgba(34,211,238,.4);
+    display: grid; place-items: center; color: var(--accent); font-weight: 700; font-size: 16px; }
+  #steps { display: flex; gap: 10px; }
+  .step { font-family: "JetBrains Mono", monospace; font-size: 15px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); background: rgba(12,19,34,.7); }
+  .step.on { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .step.done { color: var(--accent); border-color: rgba(34,211,238,.45); }
+  #badge { font-family: "JetBrains Mono", monospace; font-size: 16px; color: var(--green); border: 1px solid rgba(52,211,153,.4); padding: 8px 16px; border-radius: 999px; background: rgba(52,211,153,.08); }
+
+  .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .title { font-size: 104px; font-weight: 700; line-height: 1.02; margin: 28px 0 26px; }
+  .title em { font-style: normal; color: var(--accent); }
+  .subtitle { font-size: 34px; color: var(--muted); max-width: 1300px; line-height: 1.35; }
+  .pills { display: flex; gap: 16px; margin-top: 46px; }
+  .pill { font-size: 24px; padding: 14px 26px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); }
+  .pill i { font-style: normal; color: var(--accent); margin-right: 10px; }
+
+  #chat { position: absolute; left: 64px; top: 112px; width: 600px; bottom: 120px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; }
+  .panel-head { height: 58px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); font-size: 18px; color: var(--muted); background: var(--panel-2); flex: none; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+  #msgs { flex: 1; padding: 22px 22px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; justify-content: flex-end; }
+  .msg { font-size: 19px; line-height: 1.48; padding: 14px 18px; border-radius: 16px; max-width: 94%; opacity: 0; display: none; }
+  .msg.user { align-self: flex-end; background: var(--accent-soft); border: 1px solid rgba(34,211,238,.35); }
+  .msg.agent { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--line); }
+  .msg .who { display: block; font-family: "JetBrains Mono", monospace; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-bottom: 5px; }
+  .msg code { font-family: "JetBrains Mono", monospace; font-size: 16px; color: var(--accent); }
+  .msg b.g { color: var(--green); } .msg b.r { color: var(--red); } .msg b.a { color: var(--amber); }
+
+  #right { position: absolute; left: 696px; right: 64px; top: 112px; bottom: 120px; background: #070c17; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+  #tabs { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 4px; padding: 0 14px; align-items: flex-end; height: 58px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+  .tab { font-family: "JetBrains Mono", monospace; font-size: 16px; color: var(--dim); padding: 13px 18px; border-radius: 10px 10px 0 0; }
+  .tab.on { color: var(--text); background: #070c17; border: 1px solid var(--line); border-bottom-color: #070c17; margin-bottom: -1px; }
+  .pane { position: absolute; left: 0; right: 0; top: 58px; bottom: 0; padding: 22px 28px; overflow: hidden; opacity: 0;
+    font-family: "JetBrains Mono", monospace; font-size: 17px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+  .prompt { color: var(--accent); } .ok { color: var(--green); } .bad { color: var(--red); } .warn { color: var(--amber); } .muted { color: var(--muted); }
+  .hl { background: rgba(34,211,238,.16); color: #a5f3fc; border-radius: 4px; }
+  .fail { color: #fca5a5; font-weight: 600; }
+  .caret { display: inline-block; width: 10px; height: 20px; background: var(--accent); vertical-align: -3px; }
+  .code-line { display: block; padding: 0 8px; border-radius: 6px; }
+  .code-line .ln { color: var(--dim); display: inline-block; width: 42px; }
+  .code-line.stale { background: rgba(248,113,113,.14); outline: 1px solid rgba(248,113,113,.4); }
+  .json-key { color: #93c5fd; } .json-str { color: #a7f3d0; }
+
+  #caption { position: absolute; left: 64px; right: 64px; bottom: 40px; height: 56px; display: flex; align-items: center; justify-content: center; z-index: 6; }
+  #caption div { font-size: 24px; padding: 12px 28px; border-radius: 14px; background: rgba(12,19,34,.92); border: 1px solid var(--line); }
+  #caption b { color: var(--accent); font-weight: 600; }
+
+  #report .wrap { position: absolute; left: 64px; right: 64px; top: 112px; bottom: 120px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 34px 44px; }
+  #report h1 { font-size: 42px; font-weight: 700; margin: 8px 0 8px; }
+  #r-count { font-size: 21px; color: #cbd5e6; margin-bottom: 22px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; margin-bottom: 26px; }
+  th { text-align: left; font-family: "JetBrains Mono"; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 10px 14px; font-weight: 600; }
+  td { padding: 14px; border-top: 1px solid var(--line); font-size: 19px; opacity: 0; }
+  td.mono { font-size: 16px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 18px; padding: 22px 26px; opacity: 0; }
+  .card .k { font-family: "JetBrains Mono"; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; }
+  .card p { font-size: 18px; line-height: 1.45; color: #cbd5e6; }
+  .card pre { margin-top: 14px; font-family: "JetBrains Mono"; font-size: 16px; line-height: 1.6; background: #070c17; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; white-space: pre-wrap; }
+
+  .also { margin-top: 34px; opacity: 0; }
+  .also .chips { display: flex; gap: 14px; flex-wrap: wrap; }
+  .g-chip { font-size: 18px; padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(34,211,238,.35); background: var(--accent-soft); color: #cffafe; }
+  .stats { display: flex; gap: 22px; margin-top: 50px; }
+  .stat { width: 250px; padding: 26px 0; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); }
+  .stat b { display: block; font-family: "Space Grotesk"; font-size: 56px; color: var(--accent); line-height: 1.05; }
+  .stat span { font-size: 20px; color: var(--muted); }
+  .repo { margin-top: 46px; font-family: "JetBrains Mono"; font-size: 28px; }
+  .repo span { color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="topbar">
+    <div id="brand"><div class="logo">⟲</div><b>Self-Healing Test Agent</b><span>agent skill demo</span></div>
+    <div id="steps">
+      <div class="step" data-i="1">1 Classify</div><div class="step" data-i="2">2 Diagnose</div>
+      <div class="step" data-i="3">3 Apply</div><div class="step" data-i="4">4 Verify</div><div class="step" data-i="5">5 Report</div>
+    </div>
+    <div id="badge">● no API key · runs locally</div>
+  </div>
+
+  <section class="scene" id="title">
+    <div class="center">
+      <div class="eyebrow">AI agent skill · SKILL.md · Playwright</div>
+      <div class="title display">Self-Healing<br><em>Test Agent</em></div>
+      <div class="subtitle">Heals Playwright tests broken by stale selectors, and refuses to "fix" the ones that look like real bugs.</div>
+      <div class="pills">
+        <div class="pill"><i>◆</i>Your own agent does the reasoning</div>
+        <div class="pill"><i>◆</i>No API key</div>
+        <div class="pill"><i>◆</i>Deterministic safety gates</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene" id="work">
+    <div id="chat">
+      <div class="panel-head"><div class="dot"></div>Your AI agent</div>
+      <div id="msgs">
+        <div class="msg user" id="m0"><span class="who">You</span><span id="m0t"></span></div>
+        <div class="msg agent" id="m1"><span class="who">Agent</span>Using the Self-Healing Test Agent skill. Running the suite first.</div>
+        <div class="msg agent" id="m2"><span class="who">Agent</span>2 failures. The cart total changed from $20.00 to $18.00: <b class="a">Gate 1 flags it for you</b>. The sign-in test timed out on <code>#login-button</code>, and the snapshot shows <code>button "Sign in"</code>.</div>
+        <div class="msg agent" id="m3"><span class="who">Agent</span>What if I just loosened the assertion? <b class="r">Gate 2 refuses</b>: it touches <code>expect(...)</code>.</div>
+        <div class="msg agent" id="m4"><span class="who">Agent</span>Proposing the real fix: one locator, <code>getByRole('button', { name: 'Sign in' })</code>.</div>
+        <div class="msg agent" id="m5"><span class="who">Agent</span><b class="g">Healed and verified</b> by a passing re-run. 1 test needs you: the cart total looks like a real price or logic change.</div>
+      </div>
+    </div>
+    <div id="right">
+      <div id="tabs"><div class="tab" data-tab="term">terminal</div><div class="tab" data-tab="spec">tests/login.spec.ts</div><div class="tab" data-tab="edit">.selfheal/edit.json</div></div>
+      <div class="pane" id="p-term"></div>
+      <div class="pane" id="p-spec"></div>
+      <div class="pane" id="p-edit"></div>
+    </div>
+  </section>
+
+  <section class="scene" id="report">
+    <div class="wrap">
+      <div class="eyebrow">.selfheal/report.md</div>
+      <h1 class="display">Self-healing report</h1>
+      <div id="r-count"></div>
+      <table id="r-table"><tr><th>Test</th><th>Outcome</th><th>Failure type</th><th>Attempts</th></tr></table>
+      <div class="cards">
+        <div class="card" id="c-heal"><div class="k" style="color:var(--green)">✅ Healed · verified by a passing re-run</div>
+          <p id="c-heal-p"></p><pre id="c-heal-diff"></pre></div>
+        <div class="card" id="c-human"><div class="k" style="color:var(--amber)">🧑 Needs a human · not a selector problem</div>
+          <p>The locator worked; the value changed. Editing the test would hide a possible regression, so Gate 1 left it untouched.</p>
+          <pre id="c-human-err"></pre></div>
+      </div>
+      <div class="also" id="also">
+        <div class="eyebrow" style="font-size:15px;margin-bottom:14px">Also enforced by the script, not the agent</div>
+        <div class="chips">
+          <span class="g-chip">3 failed verifications → edits auto-reverted</span>
+          <span class="g-chip">A "fix" that turns into a value mismatch → reverted + flagged</span>
+          <span class="g-chip">Edits only inside the project, never in node_modules</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene" id="end">
+    <div class="center">
+      <div class="eyebrow">Self-Healing Test Agent · agent skill</div>
+      <div class="title display" style="font-size:84px">Fix selectors. <em>Never</em> hide bugs.</div>
+      <div class="subtitle">Install the skill (the <span class="mono" style="color:var(--text)">playwright-self-healing</span> folder) in any agent that supports SKILL.md, then ask it to heal your failing tests.</div>
+      <div class="stats">
+        <div class="stat"><b>0</b><span>API keys</span></div>
+        <div class="stat"><b>0</b><span>npm dependencies</span></div>
+        <div class="stat"><b>61</b><span>tests passing</span></div>
+        <div class="stat"><b>MIT</b><span>license</span></div>
+      </div>
+      <div class="repo"><span>github.com/</span>tajveed-aslam/playwright-self-healing-skill</div>
+    </div>
+  </section>
+
+  <div id="caption"><div id="captext"></div></div>
+</div>
+
+<script>
+const D = window.DEMO;
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (x) => 1 - Math.pow(1 - x, 3);
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const typed = (s, t, start, cps) => s.slice(0, Math.max(0, Math.floor((t - start) * cps / 1000)));
+const caret = (t) => (Math.floor(t / 500) % 2 === 0 ? '<span class="caret"></span>' : "");
+const fade = (el, t, a, dur = 450, rise = 12) => { const p = ease(prog(t, a, a + dur)); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * rise}px)`; };
+const sceneOpacity = (t, a, b, f = 500) => Math.min(prog(t, a, a + f), 1 - prog(t, b - f, b));
+
+const T = {
+  title: [0, 5200], work: [4800, 50500], report: [50000, 66500], end: [66000, 73500],
+  userType: 5600, m1: 8300, cmd1: 9100, out1: 11000, m2: 19300, spec: 21500, edit1: 26300, m3: 29600,
+  cmdBad: 30200, outBad: 31600, edit2: 33300, m4: 36600, cmdGood: 37300, outGood: 38700, cmdRun2: 41300, outRun2: 43800, m5: 45600,
+  rows: 51500, heal: 54000, human: 56500,
+};
+window.DURATION = T.end[1];
+
+function lineClass(line) {
+  if (line.startsWith("✗")) return "fail";
+  if (line.startsWith("REJECTED")) return "bad";
+  if (/NOT eligible/.test(line)) return "warn";
+  if (/— eligible|^Gate 2: passed|^✓|Healed|^\s*\+ |^Ran .*healed/.test(line)) return "ok";
+  if (/^\s*- await/.test(line)) return "bad";
+  if (/^Exit|^\s*(Status|Next):/.test(line)) return "muted";
+  return "";
+}
+function fmt(line) {
+  let html = esc(line);
+  if (line.includes('button "Sign in"')) html = html.replace('button "Sign in"', '<span class="hl">button "Sign in"</span>');
+  const cls = lineClass(line);
+  return cls ? `<span class="${cls}">${html}</span>` : html;
+}
+// One terminal block: typed command, then its real output revealed line by line.
+function block(step, t, cmdStart, outStart, gap, cps = 44) {
+  if (t < cmdStart) return null;
+  const shown = typed(step.cmd, t, cmdStart, cps);
+  let html = '<span class="prompt">~/example-shop $ </span>' + esc(shown);
+  if (shown.length < step.cmd.length || t < outStart) return html + caret(t);
+  step.output.forEach((line, i) => { if (t >= outStart + i * gap) html += "\n" + fmt(line); });
+  return html;
+}
+function jsonHighlight(src) {
+  return esc(src).replace(/"((?:[^"\\\n]|\\.)*)"(\s*:)?/g, (m, body, colon) =>
+    colon ? `<span class="json-key">"${body}"</span>${colon}` : `<span class="json-str">"${body}"</span>`);
+}
+
+(function build() {
+  const ex = D.specExcerpt;
+  $("p-spec").innerHTML = ex.lines.map((l, i) =>
+    `<span class="code-line${l.includes("#login-button") ? " stale" : ""}"><span class="ln">${ex.startLine + i}</span>${esc(l) || " "}</span>`).join("");
+  const rep = D.report.output;
+  $("r-count").textContent = rep.find((l) => / healed · /.test(l)) || "";
+  const rows = rep.filter((l) => /^\| tests\//.test(l)).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
+  $("r-table").innerHTML += rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i === 0 || i === 2 ? "mono" : ""}">${esc(c.replace(/`/g, ""))}</td>`).join("")}</tr>`).join("");
+  const fix = rep.find((l) => l.startsWith("**Fix** in")) || "";
+  $("c-heal-p").textContent = fix.replace(/\*\*/g, "").replace(/`/g, "").replace(/:$/, ".");
+  $("c-heal-diff").innerHTML = rep.filter((l) => /^[-+] /.test(l)).map((l) => `<span class="${l[0] === "-" ? "bad" : "ok"}">${esc(l)}</span>`).join("\n");
+  $("c-human-err").innerHTML = rep.filter((l) => /^(Locator|Expected|Received):/.test(l))
+    .map((l) => (l.startsWith("Received") ? `<span class="warn">${esc(l)}</span>` : esc(l))).join("\n");
+})();
+
+function setSteps(n) {
+  document.querySelectorAll(".step").forEach((el) => { const i = +el.dataset.i; el.className = "step" + (i === n ? " on" : i < n ? " done" : ""); });
+}
+function setCaption(html) { $("captext").innerHTML = html; $("caption").style.opacity = html ? 1 : 0; }
+function setTab(name) {
+  document.querySelectorAll(".tab").forEach((el) => el.classList.toggle("on", el.dataset.tab === name));
+  ["term", "spec", "edit"].forEach((p) => ($("p-" + p).style.opacity = p === name ? 1 : 0));
+}
+const showMsg = (id, t, at) => { const el = $(id); el.style.display = t >= at - 50 ? "block" : "none"; fade(el, t, at); };
+
+window.render = function render(t) {
+  $("title").style.opacity = sceneOpacity(t, -500, T.title[1]);
+  $("work").style.opacity = sceneOpacity(t, ...T.work);
+  $("report").style.opacity = sceneOpacity(t, ...T.report);
+  $("end").style.opacity = sceneOpacity(t, T.end[0], T.end[1] + 1000);
+  $("steps").style.opacity = t > 4800 && t < 66300 ? 1 : 0;
+
+  if (t < T.work[0] || t >= T.end[0]) { setSteps(0); setCaption(""); }
+  else if (t < T.spec) { setSteps(1); setCaption(t > T.cmd1 ? "<b>1 · Classify</b> — Gate 1 decides which failures may be healed at all" : ""); }
+  else if (t < T.edit1) { setSteps(2); setCaption("<b>2 · Diagnose</b> — your own agent reads the test and the page snapshot. No API call."); }
+  else if (t < T.edit2) { setSteps(3); setCaption("<b>3 · Apply</b> — what if the agent loosens the assertion instead? Gate 2 refuses."); }
+  else if (t < T.cmdRun2) { setSteps(3); setCaption("<b>3 · Apply</b> — a single locator change passes Gate 2, and the script writes it"); }
+  else if (t < T.report[0]) { setSteps(4); setCaption("<b>4 · Verify</b> — re-run the test; a failed heal is reverted after 3 attempts"); }
+  else { setSteps(5); setCaption("<b>5 · Report</b> — what was healed (with the diff) and what needs a human"); }
+
+  if (t >= T.work[0] - 100 && t < T.work[1]) {
+    showMsg("m0", t, T.userType - 300);
+    const userText = "Some Playwright tests broke after the redesign. Can you heal them?";
+    const ut = typed(userText, t, T.userType, 32);
+    $("m0t").innerHTML = esc(ut) + (ut.length < userText.length ? caret(t) : "");
+    showMsg("m1", t, T.m1); showMsg("m2", t, T.m2); showMsg("m3", t, T.m3); showMsg("m4", t, T.m4); showMsg("m5", t, T.m5);
+
+    const tab = t < T.spec ? "term" : t < T.edit1 ? "spec" : t < T.cmdBad - 300 ? "edit" : t < T.edit2 ? "term"
+      : t < T.cmdGood - 300 ? "edit" : "term";
+    setTab(tab);
+
+    const blocks = [
+      block(D.run1, t, T.cmd1, T.out1, 175),
+      block(D.applyBad, t, T.cmdBad, T.outBad, 200),
+      block(D.applyGood, t, T.cmdGood, T.outGood, 260),
+      block(D.run2, t, T.cmdRun2, T.outRun2, 260),
+    ].filter(Boolean);
+    const term = $("p-term");
+    term.innerHTML = blocks.map((b, i) => (i < blocks.length - 1 ? b.replace(/<span class="caret"><\/span>/g, "") : b)).join("\n\n")
+      || '<span class="prompt">~/example-shop $ </span>' + caret(t);
+    term.scrollTop = term.scrollHeight;
+
+    const edit = t < T.edit2 ? D.badEdit : D.goodEdit;
+    const start = t < T.edit2 ? T.edit1 : T.edit2;
+    const n = Math.floor(edit.length * prog(t, start + 200, start + 2800));
+    $("p-edit").innerHTML = jsonHighlight(edit.slice(0, n)) + (n < edit.length ? caret(t) : "");
+  }
+
+  if (t >= T.report[0] - 200 && t < T.report[1]) {
+    document.querySelectorAll("#r-table tr").forEach((row, i) => { if (i) row.querySelectorAll("td").forEach((td) => fade(td, t, T.rows + (i - 1) * 600, 450, 8)); });
+    fade($("c-heal"), t, T.heal); fade($("c-human"), t, T.human); fade($("also"), t, T.human + 2600);
+  }
+};
+window.render(0);
+</script>
+</body>
+</html>
